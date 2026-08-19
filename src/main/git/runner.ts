@@ -691,7 +691,9 @@ function execFileCapture(
           cwd: options.cwd,
           encoding: options.encoding,
           maxBuffer: options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER,
-          env: options.env
+          env: options.env,
+          // Why: Electron main has no console, so an unhidden child git gets its own visible window.
+          windowsHide: true
         },
         (error, stdout, stderr) => {
           if (terminating) {
@@ -1451,7 +1453,8 @@ export function gitExecFileSync(
       encoding: options.encoding ?? 'utf-8',
       env: untranslatedGitOutputEnv(),
       stdio: options.stdio ?? ['pipe', 'pipe', 'pipe'],
-      timeout: options.timeout ?? GIT_EXEC_SYNC_TIMEOUT_MS
+      timeout: options.timeout ?? GIT_EXEC_SYNC_TIMEOUT_MS,
+      windowsHide: true
     }) as string
   } finally {
     // Sync exec blocks the main thread for its whole duration — the cost issue #7576 flags.
@@ -1494,6 +1497,7 @@ export function gitSpawn(args: string[], options: GitSpawnOptions): ChildProcess
   })
   const spawnStartedAt = performance.now()
   const child = spawn(resolved.binary, resolved.args, {
+    windowsHide: true,
     ...spawnOptions,
     env: untranslatedGitOutputEnv(spawnOptions.env ?? process.env),
     cwd: resolved.cwd
@@ -1983,6 +1987,7 @@ export function wslAwareSpawn(
   })
   const spawnStartedAt = performance.now()
   const child = spawn(resolved.binary, resolved.args, {
+    windowsHide: true,
     ...spawnOptions,
     cwd: resolved.cwd
   })

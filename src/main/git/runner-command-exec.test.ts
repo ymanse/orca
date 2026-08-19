@@ -17,6 +17,8 @@ import {
   commandExecFileAsync,
   ghExecFileAsync,
   gitExecFileAsync,
+  gitExecFileSync,
+  gitSpawn,
   gitStreamStdout,
   translateWslOutputPaths,
   wslAwareSpawn
@@ -734,5 +736,84 @@ describe('translateWslOutputPaths', () => {
         wslDistro: 'Ubuntu'
       })
     ).toBe('worktree C:\\Users\\me\\repo-feature\n')
+  })
+})
+
+describe('git child processes stay windowless', () => {
+  beforeEach(() => {
+    execFileMock.mockReset()
+    execFileSyncMock.mockReset()
+    spawnMock.mockReset()
+  })
+
+  it('hides the console window for async git execs', async () => {
+    execFileMock.mockImplementation(
+      (
+        _command: string,
+        _args: string[],
+        _options: unknown,
+        callback: (error: Error | null, stdout: string, stderr: string) => void
+      ) => {
+        callback(null, '', '')
+        return createMockChildProcess(1234)
+      }
+    )
+
+    await gitExecFileAsync(['status'], { cwd: '/repo' })
+
+    expect(execFileMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.objectContaining({ windowsHide: true }),
+      expect.any(Function)
+    )
+  })
+
+  it('hides the console window for sync git execs', () => {
+    execFileSyncMock.mockReturnValue('')
+
+    gitExecFileSync(['rev-parse', 'HEAD'], { cwd: '/repo' })
+
+    expect(execFileSyncMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.objectContaining({ windowsHide: true })
+    )
+  })
+
+  it('hides the console window for git spawns', () => {
+    spawnMock.mockReturnValue(createMockChildProcess(1234))
+
+    gitSpawn(['status'], { cwd: '/repo' })
+
+    expect(spawnMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.objectContaining({ windowsHide: true })
+    )
+  })
+
+  it('hides the console window for wsl-aware spawns', () => {
+    spawnMock.mockReturnValue(createMockChildProcess(1234))
+
+    wslAwareSpawn('gh', ['--version'], { cwd: '/repo' })
+
+    expect(spawnMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.objectContaining({ windowsHide: true })
+    )
+  })
+
+  it('lets a caller override the spawn default', () => {
+    spawnMock.mockReturnValue(createMockChildProcess(1234))
+
+    gitSpawn(['status'], { cwd: '/repo', windowsHide: false })
+
+    expect(spawnMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      expect.objectContaining({ windowsHide: false })
+    )
   })
 })
